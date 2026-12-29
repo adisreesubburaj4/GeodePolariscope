@@ -280,32 +280,73 @@
     updateTutorialUI();
 
     const offset = (state.selectedLevel.id - 1) * 0.35;
-    state.nodes = [
-      createPolariscopeNode({
-        id: "alpha",
-        label: "ALPHA QUARTZ",
-        x: 410,
-        y: 365,
-        radius: 92,
-        angle: 0.4 + offset,
-        targetAngle: 0,
-        hue: 272,
-        accent: "#c084fc",
-        facets: 6,
-      }),
-      createPolariscopeNode({
-        id: "prism",
-        label: "PRISM QUARTZ",
-        x: 870,
-        y: 365,
-        radius: 92,
-        angle: 1.2 + offset,
-        targetAngle: Math.PI / 4,
-        hue: 308,
-        accent: "#f472b6",
-        facets: 8,
-      }),
-    ];
+    if (isIntro) {
+      state.nodes = [
+        createPolariscopeNode({
+          id: "alpha",
+          label: "ALPHA QUARTZ",
+          x: 410,
+          y: 365,
+          radius: 92,
+          angle: 0.4,
+          targetAngle: 0,
+          hue: 272,
+          accent: "#c084fc",
+          facets: 6,
+        }),
+        createPolariscopeNode({
+          id: "prism",
+          label: "PRISM QUARTZ",
+          x: 870,
+          y: 365,
+          radius: 92,
+          angle: 1.2,
+          targetAngle: Math.PI / 4,
+          hue: 308,
+          accent: "#f472b6",
+          facets: 8,
+        }),
+      ];
+    } else {
+      state.nodes = [
+        createPolariscopeNode({
+          id: "alpha",
+          label: "ALPHA QUARTZ",
+          x: 340,
+          y: 445,
+          radius: 76,
+          angle: 0.5 + offset,
+          targetAngle: 0,
+          hue: 272,
+          accent: "#c084fc",
+          facets: 6,
+        }),
+        createPolariscopeNode({
+          id: "prism",
+          label: "PRISM QUARTZ",
+          x: 640,
+          y: 245,
+          radius: 76,
+          angle: 1.4 + offset,
+          targetAngle: Math.PI / 4,
+          hue: 308,
+          accent: "#f472b6",
+          facets: 8,
+        }),
+        createPolariscopeNode({
+          id: "zenith",
+          label: "ZENITH QUARTZ",
+          x: 940,
+          y: 445,
+          radius: 76,
+          angle: 2.2 + offset,
+          targetAngle: Math.PI / 2,
+          hue: 192,
+          accent: "#22d3ee",
+          facets: 6,
+        }),
+      ];
+    }
     state.totalNodes = state.nodes.length;
     state.alignedNodes = 0;
     state.stressReveal = state.selectedLevel.id === 1 ? 0.35 : 0.12;
@@ -505,6 +546,7 @@
       const targetRel = normalizeAngle(state.nodes[1].targetAngle - state.nodes[0].targetAngle);
       const fullLock =
         state.nodes.length >= 2 &&
+        alignedCount === state.totalNodes &&
         areCrossFiltersAligned(state.nodes[0], state.nodes[1], targetRel, 0.2);
 
       // Smoothly reveal hidden stress lines when aligned, keep clearly visible in Level 1
@@ -666,7 +708,8 @@
   }
 
   function drawCaveBackground() {
-    // Deep purple cavern gradient
+    const isDarkCave = state.selectedLevel.id >= 2 && state.status === GAME_STATES.PLAYING;
+    // Deep purple cavern gradient (darker in Level 2+)
     const bg = ctx.createRadialGradient(
       LOGICAL_WIDTH / 2,
       LOGICAL_HEIGHT * 0.45,
@@ -675,9 +718,9 @@
       LOGICAL_HEIGHT / 2,
       780
     );
-    bg.addColorStop(0, "#2b1254");
-    bg.addColorStop(0.55, "#160930");
-    bg.addColorStop(1, "#090314");
+    bg.addColorStop(0, isDarkCave ? "#180834" : "#2b1254");
+    bg.addColorStop(0.55, isDarkCave ? "#0c041c" : "#160930");
+    bg.addColorStop(1, isDarkCave ? "#04010a" : "#090314");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
@@ -919,8 +962,12 @@
   }
 
   function drawGameplayScene() {
-    if (state.nodes.length >= 2) {
+    if (state.nodes.length === 2) {
       drawNodeBridge(state.nodes[0], state.nodes[1]);
+    } else if (state.nodes.length >= 3) {
+      drawNodeBridge(state.nodes[0], state.nodes[1]);
+      drawNodeBridge(state.nodes[1], state.nodes[2]);
+      drawNodeBridge(state.nodes[0], state.nodes[2]);
     }
     for (const node of state.nodes) {
       drawPolariscopeNode(node);

@@ -92,6 +92,7 @@
     tutorialStep: 0, // 0 = inactive, 1 = select, 2 = rotate, 3 = align
     tutorialSkipped: false,
     nodes: [],
+    shards: [],
   };
 
   // Modular Polariscope Node Factory
@@ -350,6 +351,13 @@
     state.totalNodes = state.nodes.length;
     state.alignedNodes = 0;
     state.stressReveal = state.selectedLevel.id === 1 ? 0.35 : 0.12;
+    state.shards = isIntro
+      ? []
+      : [
+          { x1: 240, y1: 310, x2: 520, y2: 390, speed: 1.35, phase: 0, radius: 18, hue: 340, cooldown: 0, hitFlash: 0, x: 240, y: 310, warning: false },
+          { x1: 760, y1: 390, x2: 1040, y2: 310, speed: 1.45, phase: 1.6, radius: 18, hue: 350, cooldown: 0, hitFlash: 0, x: 760, y: 390, warning: false },
+          { x1: 460, y1: 220, x2: 820, y2: 220, speed: 1.2, phase: 0.8, radius: 16, hue: 325, cooldown: 0, hitFlash: 0, x: 460, y: 220, warning: false },
+        ];
     hudLevelTitle.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}`;
     updateHud();
   }
@@ -525,6 +533,32 @@
       }
       if (rotated) {
         advanceTutorial(3);
+      }
+
+      // Update moving resonant crystal shards & check collisions (Level 2+)
+      for (const s of state.shards) {
+        const t = 0.5 + 0.5 * Math.sin(state.elapsed * s.speed + s.phase);
+        s.x = s.x1 + (s.x2 - s.x1) * t;
+        s.y = s.y1 + (s.y2 - s.y1) * t;
+        if (s.cooldown > 0) s.cooldown = Math.max(0, s.cooldown - dt);
+        if (s.hitFlash > 0) s.hitFlash = Math.max(0, s.hitFlash - dt);
+
+        s.warning = false;
+        for (const node of state.nodes) {
+          const dist = Math.hypot(s.x - node.x, s.y - node.y);
+          if (dist <= node.radius + s.radius + 34) {
+            s.warning = true;
+          }
+          if (dist <= node.radius * 0.78 + s.radius && s.cooldown <= 0) {
+            s.cooldown = 1.2;
+            s.hitFlash = 0.35;
+            if (state.empRemaining !== Infinity) {
+              state.empRemaining = Math.max(0, state.empRemaining - 5);
+            }
+            node.angle = normalizeAngle(node.angle + 0.35);
+            playChime(180, 0.2);
+          }
+        }
       }
 
       let alignedCount = 0;
@@ -961,6 +995,55 @@
     ctx.restore();
   }
 
+  function drawResonantShards() {
+    for (const s of state.shards) {
+      // Predefined path trajectory indicator
+      ctx.save();
+      ctx.setLineDash([6, 8]);
+      ctx.strokeStyle = s.warning ? "rgba(251, 113, 133, 0.55)" : "rgba(244, 114, 182, 0.22)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(s.x1, s.y1);
+      ctx.lineTo(s.x2, s.y2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Shard glow & warning ring
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      if (s.warning || s.hitFlash > 0) {
+        ctx.strokeStyle = s.hitFlash > 0 ? "rgba(248, 113, 113, 0.95)" : "rgba(251, 191, 36, 0.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.radius + 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, s.radius * 2);
+      glow.addColorStop(0, `hsla(${s.hue}, 100%, 75%, 0.75)`);
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, s.radius * 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating diamond crystal shard
+      ctx.rotate(state.elapsed * 2.4 + s.phase);
+      ctx.fillStyle = s.hitFlash > 0 ? "#f87171" : `hsla(${s.hue}, 92%, 65%, 0.9)`;
+      ctx.strokeStyle = "#fbcfe8";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -s.radius);
+      ctx.lineTo(s.radius * 0.65, 0);
+      ctx.lineTo(0, s.radius);
+      ctx.lineTo(-s.radius * 0.65, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawGameplayScene() {
     if (state.nodes.length === 2) {
       drawNodeBridge(state.nodes[0], state.nodes[1]);
@@ -972,6 +1055,7 @@
     for (const node of state.nodes) {
       drawPolariscopeNode(node);
     }
+    drawResonantShards();
   }
 
   function render() {

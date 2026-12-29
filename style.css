@@ -238,7 +238,10 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  padding: 18px 22px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .hud-overlay[hidden] {
@@ -248,18 +251,87 @@ body {
 .hud-top {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hud-group {
+  display: flex;
   align-items: center;
+  gap: 10px;
   pointer-events: auto;
 }
 
-.hud-pill {
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgba(24, 10, 48, 0.8);
+.hud-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(30, 12, 58, 0.85), rgba(14, 6, 30, 0.9));
   border: 1px solid rgba(192, 132, 252, 0.4);
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #f3e8ff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(4px);
+}
+
+.hud-emp {
+  border-color: rgba(244, 114, 182, 0.5);
+}
+
+.hud-emp.warning .hud-value {
+  color: #fda4af;
+  text-shadow: 0 0 10px rgba(244, 63, 94, 0.7);
+}
+
+.hud-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  color: #c4b5fd;
+  font-weight: 700;
+}
+
+.hud-value {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #f5f3ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-bottom {
+  width: min(520px, 90%);
+  margin: 0 auto;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(28, 11, 54, 0.82), rgba(14, 6, 30, 0.9));
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 7, 32, 0.9);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  overflow: hidden;
+}
+
+.progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9333ea, #c084fc, #e879f9);
+  box-shadow: 0 0 12px rgba(217, 70, 239, 0.75);
+  transition: width 120ms linear;
 }
 
 @keyframes fadeIn {

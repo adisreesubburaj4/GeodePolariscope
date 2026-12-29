@@ -65,8 +65,40 @@
       <!-- In-Game HUD Overlay -->
       <section id="gameHud" class="hud-overlay" aria-label="Game HUD" hidden>
         <div class="hud-top">
-          <div class="hud-pill" id="hudLevelTitle">Level 1 — Amethyst Cavern</div>
-          <button id="btnBackToMenu" class="btn btn-small" type="button">Menu</button>
+          <div class="hud-group">
+            <div class="hud-card">
+              <span class="hud-label">CHAMBER</span>
+              <span class="hud-value" id="hudLevelTitle">Level 1 — Amethyst Cavern</span>
+            </div>
+            <div class="hud-card">
+              <span class="hud-label">FILTER ANGLES</span>
+              <span class="hud-value" id="hudFilterAngles">P: 0° | A: 90°</span>
+            </div>
+            <div class="hud-card">
+              <span class="hud-label">NODE STATUS</span>
+              <span class="hud-value" id="hudNodeStatus">0 / 4 Aligned</span>
+            </div>
+          </div>
+
+          <div class="hud-group">
+            <div class="hud-card hud-emp">
+              <span class="hud-label">EMP COUNTDOWN</span>
+              <span class="hud-value" id="hudEmpTimer">01:00</span>
+            </div>
+            <button id="btnPause" class="btn btn-small" type="button">Pause</button>
+            <button id="btnRestart" class="btn btn-small" type="button">Restart</button>
+            <button id="btnBackToMenu" class="btn btn-small" type="button">Menu</button>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="progress-header">
+            <span class="hud-label">RESONANCE PROGRESS</span>
+            <span class="hud-value" id="hudProgressText">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="hudProgressBar"></div>
+          </div>
         </div>
       </section>
     </div>

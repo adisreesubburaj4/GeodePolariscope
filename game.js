@@ -23,9 +23,17 @@
   const btnBackFromInstructions = document.getElementById("btnBackFromInstructions");
   const btnBackFromLevels = document.getElementById("btnBackFromLevels");
   const btnBackToMenu = document.getElementById("btnBackToMenu");
+  const btnPause = document.getElementById("btnPause");
+  const btnRestart = document.getElementById("btnRestart");
   const levelGrid = document.getElementById("levelGrid");
   const selectedLevelName = document.getElementById("selectedLevelName");
   const hudLevelTitle = document.getElementById("hudLevelTitle");
+  const hudFilterAngles = document.getElementById("hudFilterAngles");
+  const hudNodeStatus = document.getElementById("hudNodeStatus");
+  const hudEmpTimer = document.getElementById("hudEmpTimer");
+  const hudEmpCard = hudEmpTimer.closest(".hud-emp");
+  const hudProgressText = document.getElementById("hudProgressText");
+  const hudProgressBar = document.getElementById("hudProgressBar");
 
   const LEVELS = [
     { id: 1, name: "Amethyst Cavern" },
@@ -38,10 +46,16 @@
 
   const state = {
     screen: "menu", // "menu" | "instructions" | "levels" | "playing"
+    paused: false,
     soundEnabled: true,
     selectedLevel: LEVELS[0],
     elapsed: 0,
     polarizerAngle: 0,
+    analyzerAngle: Math.PI / 2,
+    empRemaining: 60,
+    totalNodes: 4,
+    alignedNodes: 0,
+    progress: 0,
   };
 
   // Lightweight Web Audio API synthesizer for crystal UI chimes
@@ -139,11 +153,52 @@
     });
   }
 
+  function resetLevelState() {
+    state.paused = false;
+    state.polarizerAngle = 0;
+    state.analyzerAngle = Math.PI / 2;
+    state.empRemaining = 60;
+    state.totalNodes = 3 + state.selectedLevel.id;
+    state.alignedNodes = 0;
+    state.progress = 0;
+    btnPause.textContent = "Pause";
+    updateHud();
+  }
+
+  function updateHud() {
+    const pDeg = Math.round((state.polarizerAngle * 180) / Math.PI) % 360;
+    const aDeg = Math.round((state.analyzerAngle * 180) / Math.PI) % 360;
+    hudFilterAngles.textContent = `P: ${pDeg}° | A: ${aDeg}°`;
+    hudNodeStatus.textContent = `${state.alignedNodes} / ${state.totalNodes} Aligned`;
+
+    const secs = Math.max(0, Math.ceil(state.empRemaining));
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    hudEmpTimer.textContent = `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    hudEmpCard.classList.toggle("warning", secs <= 15);
+
+    const pct = Math.min(100, Math.round(state.progress));
+    hudProgressText.textContent = `${pct}%`;
+    hudProgressBar.style.width = `${pct}%`;
+  }
+
   // Button bindings
   btnPlay.addEventListener("click", () => {
     playChime(587, 0.18);
     hudLevelTitle.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}`;
+    resetLevelState();
     showScreen("playing");
+  });
+
+  btnPause.addEventListener("click", () => {
+    state.paused = !state.paused;
+    btnPause.textContent = state.paused ? "Resume" : "Pause";
+    playChime(state.paused ? 400 : 560, 0.12);
+  });
+
+  btnRestart.addEventListener("click", () => {
+    playChime(620, 0.16);
+    resetLevelState();
   });
 
   btnLevels.addEventListener("click", () => {
@@ -184,7 +239,18 @@
 
   function update(dt) {
     state.elapsed += dt;
-    state.polarizerAngle = (state.polarizerAngle + dt * 0.55) % (Math.PI * 2);
+
+    if (state.screen === "playing" && !state.paused) {
+      state.polarizerAngle = (state.polarizerAngle + dt * 0.55) % (Math.PI * 2);
+      state.analyzerAngle = (state.analyzerAngle + dt * 0.35) % (Math.PI * 2);
+      state.empRemaining = Math.max(0, state.empRemaining - dt);
+      state.progress = Math.min(100, state.progress + dt * 4.5);
+      state.alignedNodes = Math.min(
+        state.totalNodes,
+        Math.floor((state.progress / 100) * state.totalNodes)
+      );
+      updateHud();
+    }
 
     for (const p of particles) {
       p.x += p.vx * dt + Math.sin(state.elapsed * 1.5 + p.phase) * 6 * dt;

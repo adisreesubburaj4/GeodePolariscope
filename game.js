@@ -75,10 +75,34 @@
     polarizerAngle: 0,
     analyzerAngle: Math.PI / 2,
     empRemaining: 60,
-    totalNodes: 4,
+    totalNodes: 2,
     alignedNodes: 0,
     progress: 0,
+    nodes: [],
   };
+
+  // Modular Polariscope Node Factory
+  function createPolariscopeNode({ id, label, x, y, radius, angle, targetAngle, hue, accent, facets }) {
+    return {
+      id,
+      label,
+      x,
+      y,
+      radius,
+      angle,
+      targetAngle,
+      hue,
+      accent,
+      facets,
+      hover: false,
+      isAligned: false,
+    };
+  }
+
+  function isNodeAligned(node) {
+    const diff = Math.abs(((node.angle - node.targetAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    return diff < 0.22; // ~12.5 deg tolerance
+  }
 
   // Lightweight Web Audio API synthesizer for crystal UI chimes
   let audioCtx = null;
@@ -190,9 +214,37 @@
     state.polarizerAngle = 0;
     state.analyzerAngle = Math.PI / 2;
     state.empRemaining = 60;
-    state.totalNodes = 3 + state.selectedLevel.id;
-    state.alignedNodes = 0;
     state.progress = 0;
+
+    const offset = (state.selectedLevel.id - 1) * 0.35;
+    state.nodes = [
+      createPolariscopeNode({
+        id: "alpha",
+        label: "ALPHA QUARTZ",
+        x: 410,
+        y: 365,
+        radius: 92,
+        angle: 0.4 + offset,
+        targetAngle: 0,
+        hue: 272,
+        accent: "#c084fc",
+        facets: 6,
+      }),
+      createPolariscopeNode({
+        id: "prism",
+        label: "PRISM QUARTZ",
+        x: 870,
+        y: 365,
+        radius: 92,
+        angle: 1.2 + offset,
+        targetAngle: Math.PI / 4,
+        hue: 308,
+        accent: "#f472b6",
+        facets: 8,
+      }),
+    ];
+    state.totalNodes = state.nodes.length;
+    state.alignedNodes = 0;
     hudLevelTitle.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}`;
     updateHud();
   }
@@ -326,14 +378,22 @@
     state.elapsed += dt;
 
     if (state.status === GAME_STATES.PLAYING) {
-      state.polarizerAngle = (state.polarizerAngle + dt * 0.55) % (Math.PI * 2);
-      state.analyzerAngle = (state.analyzerAngle + dt * 0.35) % (Math.PI * 2);
       state.empRemaining = Math.max(0, state.empRemaining - dt);
-      state.progress = Math.min(100, state.progress + dt * 4.5);
-      state.alignedNodes = Math.min(
-        state.totalNodes,
-        Math.floor((state.progress / 100) * state.totalNodes)
-      );
+
+      let alignedCount = 0;
+      for (const node of state.nodes) {
+        node.isAligned = isNodeAligned(node);
+        if (node.isAligned) alignedCount++;
+      }
+      state.alignedNodes = alignedCount;
+      if (state.nodes.length >= 2) {
+        state.polarizerAngle = state.nodes[0].angle;
+        state.analyzerAngle = state.nodes[1].angle;
+      }
+
+      // Progress charges when nodes are aligned
+      const chargeRate = alignedCount === state.totalNodes ? 24 : alignedCount * 6;
+      state.progress = Math.min(100, state.progress + dt * chargeRate);
       updateHud();
 
       if (state.progress >= 100) {
@@ -547,52 +607,170 @@
     ctx.restore();
   }
 
-  function drawGameplayPreview() {
-    const cx = LOGICAL_WIDTH / 2;
-    const cy = LOGICAL_HEIGHT / 2;
-    const radius = 155;
+  function drawNodeBridge(nodeA, nodeB) {
+    const bothAligned = nodeA.isAligned && nodeB.isAligned;
+    const dx = nodeB.x - nodeA.x;
+    const dy = nodeB.y - nodeA.y;
+    const len = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    const pulse = 0.75 + 0.25 * Math.sin(state.elapsed * 2.4);
 
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(state.polarizerAngle);
+    ctx.translate(nodeA.x, nodeA.y);
+    ctx.rotate(angle);
 
-    ctx.strokeStyle = "#d8b4fe";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.stroke();
+    const h = bothAligned ? 24 : 16;
+    const grad = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    grad.addColorStop(0, `rgba(216, 180, 254, ${bothAligned ? 0.5 * pulse : 0.22})`);
+    grad.addColorStop(0.5, `rgba(244, 114, 182, ${bothAligned ? 0.35 * pulse : 0.1})`);
+    grad.addColorStop(1, `rgba(192, 132, 252, ${bothAligned ? 0.5 * pulse : 0.22})`);
 
-    ctx.strokeStyle = "rgba(216, 180, 254, 0.45)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-radius, 0);
-    ctx.lineTo(radius, 0);
-    ctx.stroke();
+    ctx.fillStyle = grad;
+    ctx.fillRect(nodeA.radius * 0.85, -h / 2, len - nodeA.radius * 0.85 - nodeB.radius * 0.85, h);
 
-    ctx.fillStyle = "rgba(168, 85, 247, 0.35)";
-    ctx.strokeStyle = "#e9d5ff";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = bothAligned
+      ? `rgba(245, 208, 254, ${0.85 * pulse})`
+      : "rgba(192, 132, 252, 0.35)";
+    ctx.lineWidth = bothAligned ? 2 : 1.2;
+    ctx.strokeRect(nodeA.radius * 0.85, -h / 2, len - nodeA.radius * 0.85 - nodeB.radius * 0.85, h);
+    ctx.restore();
+  }
+
+  function drawPolariscopeNode(node) {
+    const pulse = 0.8 + 0.2 * Math.sin(state.elapsed * 2.2 + node.x * 0.01);
+    const deg = Math.round(((node.angle * 180) / Math.PI) % 360);
+
+    ctx.save();
+    ctx.translate(node.x, node.y);
+
+    // Ambient node glow
+    const glow = ctx.createRadialGradient(0, 0, node.radius * 0.2, 0, 0, node.radius * 1.65);
+    glow.addColorStop(0, `hsla(${node.hue}, 95%, 70%, ${node.isAligned ? 0.42 * pulse : 0.18})`);
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const px = Math.cos(a) * 58;
-      const py = Math.sin(a) * 58;
+    ctx.arc(0, 0, node.radius * 1.65, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crystal facet decoration around node
+    ctx.save();
+    ctx.rotate(state.elapsed * 0.12);
+    ctx.fillStyle = `hsla(${node.hue}, 75%, 52%, ${node.isAligned ? 0.28 : 0.14})`;
+    ctx.strokeStyle = node.accent;
+    ctx.lineWidth = node.hover ? 2.5 : 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < node.facets; i++) {
+      const a = (i / node.facets) * Math.PI * 2;
+      const r = node.radius + (i % 2 === 0 ? 18 : 6);
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.restore();
+
+    // Target angle indicator marker on outer rim
+    ctx.save();
+    ctx.rotate(node.targetAngle);
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.moveTo(node.radius + 14, 0);
+    ctx.lineTo(node.radius + 4, -6);
+    ctx.lineTo(node.radius + 4, 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Rotating circular cross-filter
+    ctx.save();
+    ctx.rotate(node.angle);
+
+    ctx.strokeStyle = node.isAligned ? "#fef08a" : node.accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, node.radius * 0.78, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Cross-filter perpendicular blades
+    ctx.strokeStyle = node.isAligned ? "rgba(254, 240, 138, 0.85)" : "rgba(233, 213, 255, 0.65)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-node.radius * 0.78, 0);
+    ctx.lineTo(node.radius * 0.78, 0);
+    ctx.moveTo(0, -node.radius * 0.78);
+    ctx.lineTo(0, node.radius * 0.78);
+    ctx.stroke();
+
+    // Center quartz core
+    ctx.fillStyle = node.isAligned ? "rgba(254, 240, 138, 0.55)" : `hsla(${node.hue}, 85%, 65%, 0.4)`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Label & angle indicator text
+    ctx.fillStyle = "#f5f3ff";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(node.label, 0, node.radius + 36);
+
+    ctx.fillStyle = node.isAligned ? "#fde047" : "#c4b5fd";
+    ctx.font = "600 13px monospace";
+    ctx.fillText(`${deg}°${node.isAligned ? " • ALIGNED" : ""}`, 0, node.radius + 54);
 
     ctx.restore();
+  }
+
+  function drawGameplayScene() {
+    if (state.nodes.length >= 2) {
+      drawNodeBridge(state.nodes[0], state.nodes[1]);
+    }
+    for (const node of state.nodes) {
+      drawPolariscopeNode(node);
+    }
   }
 
   function render() {
     drawCaveBackground();
     if (state.status === GAME_STATES.PLAYING || state.status === GAME_STATES.PAUSED) {
-      drawGameplayPreview();
+      drawGameplayScene();
     }
   }
+
+  // Canvas pointer interaction for rotating nodes
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+      y: ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+    };
+  }
+
+  canvas.addEventListener("mousemove", (e) => {
+    if (state.status !== GAME_STATES.PLAYING) return;
+    const pos = getCanvasCoords(e);
+    let hovering = false;
+    for (const node of state.nodes) {
+      node.hover = Math.hypot(pos.x - node.x, pos.y - node.y) <= node.radius + 16;
+      if (node.hover) hovering = true;
+    }
+    canvas.style.cursor = hovering ? "pointer" : "default";
+  });
+
+  canvas.addEventListener("click", (e) => {
+    if (state.status !== GAME_STATES.PLAYING) return;
+    const pos = getCanvasCoords(e);
+    for (const node of state.nodes) {
+      if (Math.hypot(pos.x - node.x, pos.y - node.y) <= node.radius + 16) {
+        node.angle = (node.angle + Math.PI / 12) % (Math.PI * 2); // +15 deg per click
+        playChime(isNodeAligned(node) ? 780 : 540, 0.12);
+        break;
+      }
+    }
+  });
 
   let lastTimestamp = 0;
   function gameLoop(timestamp) {

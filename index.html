@@ -41,7 +41,7 @@
       </section>
 
       <!-- Instructions Overlay -->
-      <section id="instructionsScreen" class="overlay" aria-label="Instructions" hidden>
+      <section id="instructionsScreen" class="overlay" aria-label="Instructions">
         <div class="panel-card">
           <h2>Instructions</h2>
           <ul class="instructions-list">
@@ -54,7 +54,7 @@
       </section>
 
       <!-- Level Selection Overlay -->
-      <section id="levelSelectScreen" class="overlay" aria-label="Level Selection" hidden>
+      <section id="levelSelectScreen" class="overlay" aria-label="Level Selection">
         <div class="panel-card panel-wide">
           <h2>Level Selection</h2>
           <div id="levelGrid" class="level-grid"></div>
@@ -62,8 +62,48 @@
         </div>
       </section>
 
+      <!-- Paused Overlay -->
+      <section id="pausedScreen" class="overlay" aria-label="Paused">
+        <div class="panel-card">
+          <h2>Game Paused</h2>
+          <p class="panel-desc">Polariscope alignment suspended.</p>
+          <div class="menu-buttons">
+            <button id="btnResumeOverlay" class="btn btn-primary" type="button">Resume</button>
+            <button id="btnRestartPaused" class="btn" type="button">Restart Level</button>
+            <button id="btnMenuPaused" class="btn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section id="levelCompleteScreen" class="overlay" aria-label="Level Complete">
+        <div class="panel-card">
+          <p class="subtitle">CHAMBER STABILIZED</p>
+          <h2>Level Complete</h2>
+          <p class="panel-desc" id="levelCompleteSummary">Resonance achieved.</p>
+          <div class="menu-buttons">
+            <button id="btnNextLevel" class="btn btn-primary" type="button">Next Level</button>
+            <button id="btnReplayComplete" class="btn" type="button">Replay</button>
+            <button id="btnMenuComplete" class="btn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameOverScreen" class="overlay" aria-label="Game Over">
+        <div class="panel-card">
+          <p class="subtitle">EMP DISCHARGE</p>
+          <h2>Game Over</h2>
+          <p class="panel-desc">The chamber collapsed before resonance was reached.</p>
+          <div class="menu-buttons">
+            <button id="btnRetryGameOver" class="btn btn-primary" type="button">Retry Level</button>
+            <button id="btnMenuGameOver" class="btn" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
       <!-- In-Game HUD Overlay -->
-      <section id="gameHud" class="hud-overlay" aria-label="Game HUD" hidden>
+      <section id="gameHud" class="hud-overlay" aria-label="Game HUD">
         <div class="hud-top">
           <div class="hud-group">
             <div class="hud-card">

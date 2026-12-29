@@ -11,6 +11,9 @@
   const mainMenu = document.getElementById("mainMenu");
   const instructionsScreen = document.getElementById("instructionsScreen");
   const levelSelectScreen = document.getElementById("levelSelectScreen");
+  const pausedScreen = document.getElementById("pausedScreen");
+  const levelCompleteScreen = document.getElementById("levelCompleteScreen");
+  const gameOverScreen = document.getElementById("gameOverScreen");
   const gameHud = document.getElementById("gameHud");
 
   const btnPlay = document.getElementById("btnPlay");
@@ -25,6 +28,15 @@
   const btnBackToMenu = document.getElementById("btnBackToMenu");
   const btnPause = document.getElementById("btnPause");
   const btnRestart = document.getElementById("btnRestart");
+  const btnResumeOverlay = document.getElementById("btnResumeOverlay");
+  const btnRestartPaused = document.getElementById("btnRestartPaused");
+  const btnMenuPaused = document.getElementById("btnMenuPaused");
+  const btnNextLevel = document.getElementById("btnNextLevel");
+  const btnReplayComplete = document.getElementById("btnReplayComplete");
+  const btnMenuComplete = document.getElementById("btnMenuComplete");
+  const btnRetryGameOver = document.getElementById("btnRetryGameOver");
+  const btnMenuGameOver = document.getElementById("btnMenuGameOver");
+  const levelCompleteSummary = document.getElementById("levelCompleteSummary");
   const levelGrid = document.getElementById("levelGrid");
   const selectedLevelName = document.getElementById("selectedLevelName");
   const hudLevelTitle = document.getElementById("hudLevelTitle");
@@ -44,11 +56,21 @@
     { id: 6, name: "Astral Core" },
   ];
 
+  const GAME_STATES = {
+    MENU: "menu",
+    INSTRUCTIONS: "instructions",
+    LEVELS: "levels",
+    PLAYING: "playing",
+    PAUSED: "paused",
+    LEVEL_COMPLETE: "level_complete",
+    GAME_OVER: "game_over",
+  };
+
   const state = {
-    screen: "menu", // "menu" | "instructions" | "levels" | "playing"
-    paused: false,
+    status: GAME_STATES.MENU,
     soundEnabled: true,
     selectedLevel: LEVELS[0],
+    unlockedLevel: 1,
     elapsed: 0,
     polarizerAngle: 0,
     analyzerAngle: Math.PI / 2,
@@ -127,12 +149,19 @@
     hue: 265 + Math.random() * 45,
   }));
 
-  function showScreen(screenName) {
-    state.screen = screenName;
-    mainMenu.hidden = screenName !== "menu";
-    instructionsScreen.hidden = screenName !== "instructions";
-    levelSelectScreen.hidden = screenName !== "levels";
-    gameHud.hidden = screenName !== "playing";
+  function setGameState(nextStatus) {
+    state.status = nextStatus;
+
+    mainMenu.classList.toggle("active", nextStatus === GAME_STATES.MENU);
+    instructionsScreen.classList.toggle("active", nextStatus === GAME_STATES.INSTRUCTIONS);
+    levelSelectScreen.classList.toggle("active", nextStatus === GAME_STATES.LEVELS);
+    pausedScreen.classList.toggle("active", nextStatus === GAME_STATES.PAUSED);
+    levelCompleteScreen.classList.toggle("active", nextStatus === GAME_STATES.LEVEL_COMPLETE);
+    gameOverScreen.classList.toggle("active", nextStatus === GAME_STATES.GAME_OVER);
+
+    const showHud = nextStatus === GAME_STATES.PLAYING || nextStatus === GAME_STATES.PAUSED;
+    gameHud.classList.toggle("active", showHud);
+    btnPause.textContent = nextStatus === GAME_STATES.PAUSED ? "Resume" : "Pause";
   }
 
   function renderLevelGrid() {
@@ -140,9 +169,13 @@
     LEVELS.forEach((lvl) => {
       const btn = document.createElement("button");
       btn.type = "button";
+      const isUnlocked = lvl.id <= state.unlockedLevel;
       btn.className = `level-btn${lvl.id === state.selectedLevel.id ? " selected" : ""}`;
-      btn.innerHTML = `<span class="level-num">LEVEL ${lvl.id}</span><span class="level-name">${lvl.name}</span>`;
+      btn.disabled = !isUnlocked;
+      btn.style.opacity = isUnlocked ? "1" : "0.45";
+      btn.innerHTML = `<span class="level-num">LEVEL ${lvl.id}${isUnlocked ? "" : " 🔒"}</span><span class="level-name">${lvl.name}</span>`;
       btn.addEventListener("click", () => {
+        if (!isUnlocked) return;
         state.selectedLevel = lvl;
         selectedLevelName.textContent = `Level ${lvl.id} — ${lvl.name}`;
         hudLevelTitle.textContent = `Level ${lvl.id} — ${lvl.name}`;
@@ -154,14 +187,13 @@
   }
 
   function resetLevelState() {
-    state.paused = false;
     state.polarizerAngle = 0;
     state.analyzerAngle = Math.PI / 2;
     state.empRemaining = 60;
     state.totalNodes = 3 + state.selectedLevel.id;
     state.alignedNodes = 0;
     state.progress = 0;
-    btnPause.textContent = "Pause";
+    hudLevelTitle.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}`;
     updateHud();
   }
 
@@ -185,31 +217,46 @@
   // Button bindings
   btnPlay.addEventListener("click", () => {
     playChime(587, 0.18);
-    hudLevelTitle.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}`;
     resetLevelState();
-    showScreen("playing");
+    setGameState(GAME_STATES.PLAYING);
   });
 
   btnPause.addEventListener("click", () => {
-    state.paused = !state.paused;
-    btnPause.textContent = state.paused ? "Resume" : "Pause";
-    playChime(state.paused ? 400 : 560, 0.12);
+    if (state.status === GAME_STATES.PLAYING) {
+      playChime(400, 0.12);
+      setGameState(GAME_STATES.PAUSED);
+    } else if (state.status === GAME_STATES.PAUSED) {
+      playChime(560, 0.12);
+      setGameState(GAME_STATES.PLAYING);
+    }
+  });
+
+  btnResumeOverlay.addEventListener("click", () => {
+    playChime(560, 0.12);
+    setGameState(GAME_STATES.PLAYING);
   });
 
   btnRestart.addEventListener("click", () => {
     playChime(620, 0.16);
     resetLevelState();
+    setGameState(GAME_STATES.PLAYING);
+  });
+
+  btnRestartPaused.addEventListener("click", () => {
+    playChime(620, 0.16);
+    resetLevelState();
+    setGameState(GAME_STATES.PLAYING);
   });
 
   btnLevels.addEventListener("click", () => {
     playChime(523, 0.14);
     renderLevelGrid();
-    showScreen("levels");
+    setGameState(GAME_STATES.LEVELS);
   });
 
   btnInstructions.addEventListener("click", () => {
     playChime(523, 0.14);
-    showScreen("instructions");
+    setGameState(GAME_STATES.INSTRUCTIONS);
   });
 
   btnSound.addEventListener("click", () => {
@@ -224,23 +271,61 @@
 
   btnBackFromInstructions.addEventListener("click", () => {
     playChime(440, 0.12);
-    showScreen("menu");
+    setGameState(GAME_STATES.MENU);
   });
 
   btnBackFromLevels.addEventListener("click", () => {
     playChime(440, 0.12);
-    showScreen("menu");
+    setGameState(GAME_STATES.MENU);
   });
 
   btnBackToMenu.addEventListener("click", () => {
     playChime(440, 0.12);
-    showScreen("menu");
+    setGameState(GAME_STATES.MENU);
+  });
+
+  btnMenuPaused.addEventListener("click", () => {
+    playChime(440, 0.12);
+    setGameState(GAME_STATES.MENU);
+  });
+
+  btnNextLevel.addEventListener("click", () => {
+    const nextIdx = LEVELS.findIndex((l) => l.id === state.selectedLevel.id) + 1;
+    if (nextIdx < LEVELS.length) {
+      state.selectedLevel = LEVELS[nextIdx];
+      selectedLevelName.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}`;
+    }
+    playChime(660, 0.16);
+    resetLevelState();
+    setGameState(GAME_STATES.PLAYING);
+  });
+
+  btnReplayComplete.addEventListener("click", () => {
+    playChime(620, 0.16);
+    resetLevelState();
+    setGameState(GAME_STATES.PLAYING);
+  });
+
+  btnMenuComplete.addEventListener("click", () => {
+    playChime(440, 0.12);
+    setGameState(GAME_STATES.MENU);
+  });
+
+  btnRetryGameOver.addEventListener("click", () => {
+    playChime(620, 0.16);
+    resetLevelState();
+    setGameState(GAME_STATES.PLAYING);
+  });
+
+  btnMenuGameOver.addEventListener("click", () => {
+    playChime(440, 0.12);
+    setGameState(GAME_STATES.MENU);
   });
 
   function update(dt) {
     state.elapsed += dt;
 
-    if (state.screen === "playing" && !state.paused) {
+    if (state.status === GAME_STATES.PLAYING) {
       state.polarizerAngle = (state.polarizerAngle + dt * 0.55) % (Math.PI * 2);
       state.analyzerAngle = (state.analyzerAngle + dt * 0.35) % (Math.PI * 2);
       state.empRemaining = Math.max(0, state.empRemaining - dt);
@@ -250,6 +335,20 @@
         Math.floor((state.progress / 100) * state.totalNodes)
       );
       updateHud();
+
+      if (state.progress >= 100) {
+        state.unlockedLevel = Math.min(
+          LEVELS.length,
+          Math.max(state.unlockedLevel, state.selectedLevel.id + 1)
+        );
+        levelCompleteSummary.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name} stabilized with ${Math.ceil(state.empRemaining)}s remaining.`;
+        btnNextLevel.style.display = state.selectedLevel.id < LEVELS.length ? "flex" : "none";
+        playChime(880, 0.22);
+        setGameState(GAME_STATES.LEVEL_COMPLETE);
+      } else if (state.empRemaining <= 0) {
+        playChime(220, 0.25);
+        setGameState(GAME_STATES.GAME_OVER);
+      }
     }
 
     for (const p of particles) {
@@ -490,7 +589,7 @@
 
   function render() {
     drawCaveBackground();
-    if (state.screen === "playing") {
+    if (state.status === GAME_STATES.PLAYING || state.status === GAME_STATES.PAUSED) {
       drawGameplayPreview();
     }
   }

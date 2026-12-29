@@ -55,11 +55,24 @@ body {
   padding: 24px;
   background: radial-gradient(circle at center, rgba(20, 8, 42, 0.35), rgba(8, 3, 18, 0.72));
   backdrop-filter: blur(2px);
-  animation: fadeIn 240ms ease-out;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.985);
+  transition: opacity 220ms ease, transform 220ms ease, visibility 220ms ease;
 }
 
-.overlay[hidden] {
-  display: none;
+.overlay.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.panel-desc {
+  color: #ddd6fe;
+  font-size: 0.95rem;
+  margin-bottom: 20px;
 }
 
 .menu-card,
@@ -242,10 +255,14 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 200ms ease, visibility 200ms ease;
 }
 
-.hud-overlay[hidden] {
-  display: none;
+.hud-overlay.active {
+  opacity: 1;
+  visibility: visible;
 }
 
 .hud-top {

@@ -250,6 +250,11 @@
 
   function setGameState(nextStatus) {
     state.status = nextStatus;
+    if (nextStatus !== GAME_STATES.PLAYING) {
+      keysPressed.clear();
+      dragState.node = null;
+      canvas.style.cursor = "default";
+    }
 
     mainMenu.classList.toggle("active", nextStatus === GAME_STATES.MENU);
     instructionsScreen.classList.toggle("active", nextStatus === GAME_STATES.INSTRUCTIONS);
@@ -1224,6 +1229,44 @@
       keysPressed.add(e.code);
       if (state.status === GAME_STATES.PLAYING) {
         e.preventDefault();
+      }
+      return;
+    }
+
+    if (e.repeat) return;
+
+    if (e.code === "KeyP") {
+      if (state.status === GAME_STATES.PLAYING) {
+        playChime(400, 0.12);
+        setGameState(GAME_STATES.PAUSED);
+      } else if (state.status === GAME_STATES.PAUSED) {
+        playChime(560, 0.12);
+        setGameState(GAME_STATES.PLAYING);
+      }
+    } else if (e.code === "KeyR") {
+      if (
+        state.status === GAME_STATES.PLAYING ||
+        state.status === GAME_STATES.PAUSED ||
+        state.status === GAME_STATES.LEVEL_COMPLETE ||
+        state.status === GAME_STATES.GAME_OVER
+      ) {
+        playChime(620, 0.16);
+        resetLevelState();
+        setGameState(GAME_STATES.PLAYING);
+      }
+    } else if (e.code === "Escape") {
+      if (state.status === GAME_STATES.PLAYING) {
+        playChime(400, 0.12);
+        setGameState(GAME_STATES.PAUSED);
+      } else if (state.status === GAME_STATES.PAUSED) {
+        playChime(560, 0.12);
+        setGameState(GAME_STATES.PLAYING);
+      } else if (
+        state.status === GAME_STATES.INSTRUCTIONS ||
+        state.status === GAME_STATES.LEVELS
+      ) {
+        playChime(440, 0.12);
+        setGameState(GAME_STATES.MENU);
       }
     }
   });

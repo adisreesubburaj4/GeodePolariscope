@@ -47,6 +47,7 @@
   const hudNodeStatus = document.getElementById("hudNodeStatus");
   const hudEmpTimer = document.getElementById("hudEmpTimer");
   const hudEmpCard = hudEmpTimer.closest(".hud-emp");
+  const hudLives = document.getElementById("hudLives");
   const hudProgressText = document.getElementById("hudProgressText");
   const hudProgressBar = document.getElementById("hudProgressBar");
   const tutorialBanner = document.getElementById("tutorialBanner");
@@ -92,6 +93,9 @@
     empPulseTimer: 12,
     empPulseFlash: 0,
     lastUsedNodeId: "alpha",
+    lives: 3,
+    shakeTimer: 0,
+    bridgeInstability: 0,
     tutorialStep: 0, // 0 = inactive, 1 = select, 2 = rotate, 3 = align
     tutorialSkipped: false,
     nodes: [],
@@ -357,6 +361,9 @@
     state.stressReveal = state.selectedLevel.id === 1 ? 0.35 : 0.12;
     state.empPulseTimer = isIntro ? Infinity : 12;
     state.empPulseFlash = 0;
+    state.lives = isIntro ? Infinity : 3;
+    state.shakeTimer = 0;
+    state.bridgeInstability = 0;
     state.lastUsedNodeId = state.nodes[0] ? state.nodes[0].id : "alpha";
     state.shards = isIntro
       ? []
@@ -389,6 +396,12 @@
     const pct = Math.min(100, Math.round(state.progress));
     hudProgressText.textContent = `${pct}%`;
     hudProgressBar.style.width = `${pct}%`;
+
+    if (state.lives === Infinity) {
+      hudLives.textContent = "∞";
+    } else {
+      hudLives.textContent = "♥".repeat(Math.max(0, state.lives)) + "♡".repeat(Math.max(0, 3 - state.lives));
+    }
   }
 
   // Button bindings
@@ -571,6 +584,14 @@
         advanceTutorial(3);
       }
 
+      // Decay vibration & bridge instability
+      if (state.shakeTimer > 0) {
+        state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+      }
+      if (state.bridgeInstability > 0) {
+        state.bridgeInstability = Math.max(0, state.bridgeInstability - dt * 1.1);
+      }
+
       // Update moving resonant crystal shards & check collisions (Level 2+)
       for (const s of state.shards) {
         const t = 0.5 + 0.5 * Math.sin(state.elapsed * s.speed + s.phase);
@@ -588,8 +609,13 @@
           if (dist <= node.radius * 0.78 + s.radius && s.cooldown <= 0) {
             s.cooldown = 1.2;
             s.hitFlash = 0.35;
+            state.shakeTimer = 0.38;
+            state.bridgeInstability = 1;
             if (state.empRemaining !== Infinity) {
               state.empRemaining = Math.max(0, state.empRemaining - 5);
+            }
+            if (state.lives !== Infinity) {
+              state.lives = Math.max(0, state.lives - 1);
             }
             node.angle = normalizeAngle(node.angle + 0.35);
             playChime(180, 0.2);
@@ -656,7 +682,7 @@
         }
         playChime(880, 0.22);
         setGameState(GAME_STATES.LEVEL_COMPLETE);
-      } else if (state.empRemaining <= 0) {
+      } else if (state.empRemaining <= 0 || (state.lives !== Infinity && state.lives <= 0)) {
         playChime(220, 0.25);
         setGameState(GAME_STATES.GAME_OVER);
       }
@@ -868,7 +894,8 @@
     const pulse = 0.75 + 0.25 * Math.sin(state.elapsed * 2.4);
 
     ctx.save();
-    ctx.translate(nodeA.x, nodeA.y);
+    const jitterY = state.bridgeInstability > 0 ? Math.sin(state.elapsed * 45) * 3 * state.bridgeInstability : 0;
+    ctx.translate(nodeA.x, nodeA.y + jitterY);
     ctx.rotate(angle);
 
     const h = bothAligned ? 24 : 16;
@@ -1124,10 +1151,16 @@
   }
 
   function render() {
+    ctx.save();
+    if (state.shakeTimer > 0 && state.status === GAME_STATES.PLAYING) {
+      const mag = 7 * (state.shakeTimer / 0.38);
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
     drawCaveBackground();
     if (state.status === GAME_STATES.PLAYING || state.status === GAME_STATES.PAUSED) {
       drawGameplayScene();
     }
+    ctx.restore();
   }
 
   // Keyboard & mouse-drag controls for smooth filter rotation

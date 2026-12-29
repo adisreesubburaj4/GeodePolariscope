@@ -22,6 +22,7 @@
   const btnSound = document.getElementById("btnSound");
   const soundIcon = document.getElementById("soundIcon");
   const soundLabel = document.getElementById("soundLabel");
+  const volumeSlider = document.getElementById("volumeSlider");
 
   const btnBackFromInstructions = document.getElementById("btnBackFromInstructions");
   const btnBackFromLevels = document.getElementById("btnBackFromLevels");
@@ -79,6 +80,7 @@
   const state = {
     status: GAME_STATES.MENU,
     soundEnabled: true,
+    volume: 0.7,
     selectedLevel: LEVELS[0],
     unlockedLevel: Math.min(LEVELS.length, Math.max(1, savedUnlocked)),
     elapsed: 0,
@@ -96,6 +98,8 @@
     lives: 3,
     shakeTimer: 0,
     bridgeInstability: 0,
+    screenFlash: { alpha: 0, color: "34, 211, 238" },
+    lastRotateSound: 0,
     tutorialStep: 0, // 0 = inactive, 1 = select, 2 = rotate, 3 = align
     tutorialSkipped: false,
     nodes: [],
@@ -146,33 +150,62 @@
     );
   }
 
-  // Lightweight Web Audio API synthesizer for crystal UI chimes
+  // Lightweight Web Audio API synthesizer for crystal UI chimes & SFX
   let audioCtx = null;
+  let masterGain = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = state.soundEnabled ? state.volume : 0;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    if (masterGain) {
+      masterGain.gain.value = state.soundEnabled ? state.volume : 0;
+    }
+  }
+
   function playChime(freq = 520, duration = 0.14) {
     if (!state.soundEnabled) return;
     try {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume();
-      }
+      ensureAudio();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(freq * 1.25, audioCtx.currentTime + duration);
 
-      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
 
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
+      gain.connect(masterGain);
       osc.start();
       osc.stop(audioCtx.currentTime + duration);
     } catch {
       // Ignore audio errors if blocked by browser policy
     }
+  }
+
+  function playRotateTick() {
+    if (!state.soundEnabled || state.elapsed - state.lastRotateSound < 0.09) return;
+    state.lastRotateSound = state.elapsed;
+    playChime(440, 0.045);
+  }
+
+  function playVictoryFanfare() {
+    if (!state.soundEnabled) return;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      setTimeout(() => playChime(f, 0.22), idx * 90);
+    });
+  }
+
+  function triggerFlash(rgb, alpha = 0.32) {
+    state.screenFlash = { color: rgb, alpha };
   }
 
   // Cave amethyst & quartz formations
@@ -454,8 +487,18 @@
     btnSound.setAttribute("aria-pressed", String(state.soundEnabled));
     soundIcon.textContent = state.soundEnabled ? "🔊" : "🔇";
     soundLabel.textContent = state.soundEnabled ? "Sound: On" : "Sound: Off";
+    if (masterGain) {
+      masterGain.gain.value = state.soundEnabled ? state.volume : 0;
+    }
     if (state.soundEnabled) {
       playChime(740, 0.14);
+    }
+  });
+
+  volumeSlider.addEventListener("input", (e) => {
+    state.volume = Number(e.target.value) / 100;
+    if (masterGain) {
+      masterGain.gain.value = state.soundEnabled ? state.volume : 0;
     }
   });
 
@@ -542,6 +585,7 @@
           if (targetNode) {
             targetNode.lockedTimer = 3.5;
           }
+          triggerFlash("56, 189, 248", 0.28);
           playChime(210, 0.22);
         }
       }
@@ -581,6 +625,7 @@
         }
       }
       if (rotated) {
+        playRotateTick();
         advanceTutorial(3);
       }
 
@@ -618,6 +663,7 @@
               state.lives = Math.max(0, state.lives - 1);
             }
             node.angle = normalizeAngle(node.angle + 0.35);
+            triggerFlash("248, 113, 113", 0.34);
             playChime(180, 0.2);
           }
         }
@@ -680,7 +726,8 @@
         } else {
           btnNextLevel.style.display = "none";
         }
-        playChime(880, 0.22);
+        playVictoryFanfare();
+        triggerFlash("34, 211, 238", 0.36);
         setGameState(GAME_STATES.LEVEL_COMPLETE);
       } else if (state.empRemaining <= 0 || (state.lives !== Infinity && state.lives <= 0)) {
         playChime(220, 0.25);
@@ -1159,6 +1206,11 @@
     drawCaveBackground();
     if (state.status === GAME_STATES.PLAYING || state.status === GAME_STATES.PAUSED) {
       drawGameplayScene();
+    }
+    if (state.screenFlash.alpha > 0.01) {
+      ctx.fillStyle = `rgba(${state.screenFlash.color}, ${state.screenFlash.alpha})`;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      state.screenFlash.alpha *= 0.88;
     }
     ctx.restore();
   }

@@ -202,6 +202,23 @@ body {
   opacity: 0.95;
 }
 
+.volume-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(24, 10, 48, 0.7);
+  border: 1px solid rgba(192, 132, 252, 0.28);
+}
+
+.volume-control input[type="range"] {
+  flex: 1;
+  accent-color: #c084fc;
+  cursor: pointer;
+}
+
 .selected-level-tag {
   margin-top: 16px;
   font-size: 0.82rem;

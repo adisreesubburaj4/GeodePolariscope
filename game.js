@@ -89,6 +89,9 @@
     alignedNodes: 0,
     progress: 0,
     stressReveal: 0.12,
+    empPulseTimer: 12,
+    empPulseFlash: 0,
+    lastUsedNodeId: "alpha",
     tutorialStep: 0, // 0 = inactive, 1 = select, 2 = rotate, 3 = align
     tutorialSkipped: false,
     nodes: [],
@@ -112,6 +115,7 @@
       hover: false,
       isAligned: false,
       activated: false,
+      lockedTimer: 0,
     };
   }
 
@@ -351,6 +355,9 @@
     state.totalNodes = state.nodes.length;
     state.alignedNodes = 0;
     state.stressReveal = state.selectedLevel.id === 1 ? 0.35 : 0.12;
+    state.empPulseTimer = isIntro ? Infinity : 12;
+    state.empPulseFlash = 0;
+    state.lastUsedNodeId = state.nodes[0] ? state.nodes[0].id : "alpha";
     state.shards = isIntro
       ? []
       : [
@@ -508,26 +515,55 @@
         state.empRemaining = Math.max(0, state.empRemaining - dt);
       }
 
+      // Periodic EMP pulse on Level 2+
+      if (state.empPulseFlash > 0) {
+        state.empPulseFlash = Math.max(0, state.empPulseFlash - dt * 1.4);
+      }
+      if (state.empPulseTimer !== Infinity) {
+        state.empPulseTimer -= dt;
+        if (state.empPulseTimer <= 0) {
+          state.empPulseTimer = 12;
+          state.empPulseFlash = 1;
+          const targetNode =
+            state.nodes.find((n) => n.id === state.lastUsedNodeId) || state.nodes[0];
+          if (targetNode) {
+            targetNode.lockedTimer = 3.5;
+          }
+          playChime(210, 0.22);
+        }
+      }
+
+      // Tick node lock timers
+      for (const node of state.nodes) {
+        if (node.lockedTimer > 0) {
+          node.lockedTimer = Math.max(0, node.lockedTimer - dt);
+        }
+      }
+
       // Smooth keyboard rotation: A/D for Filter A (node 0), Left/Right for Filter B (node 1)
       const rotSpeed = 2.2;
       let rotated = false;
-      if (state.nodes[0]) {
+      if (state.nodes[0] && state.nodes[0].lockedTimer <= 0) {
         if (keysPressed.has("KeyA")) {
           state.nodes[0].angle = normalizeAngle(state.nodes[0].angle - rotSpeed * dt);
+          state.lastUsedNodeId = state.nodes[0].id;
           rotated = true;
         }
         if (keysPressed.has("KeyD")) {
           state.nodes[0].angle = normalizeAngle(state.nodes[0].angle + rotSpeed * dt);
+          state.lastUsedNodeId = state.nodes[0].id;
           rotated = true;
         }
       }
-      if (state.nodes[1]) {
+      if (state.nodes[1] && state.nodes[1].lockedTimer <= 0) {
         if (keysPressed.has("ArrowLeft")) {
           state.nodes[1].angle = normalizeAngle(state.nodes[1].angle - rotSpeed * dt);
+          state.lastUsedNodeId = state.nodes[1].id;
           rotated = true;
         }
         if (keysPressed.has("ArrowRight")) {
           state.nodes[1].angle = normalizeAngle(state.nodes[1].angle + rotSpeed * dt);
+          state.lastUsedNodeId = state.nodes[1].id;
           rotated = true;
         }
       }
@@ -988,9 +1024,23 @@
     ctx.textAlign = "center";
     ctx.fillText(node.label, 0, node.radius + 36);
 
-    ctx.fillStyle = node.activated ? "#22d3ee" : "#c4b5fd";
+    ctx.fillStyle = node.lockedTimer > 0 ? "#fb7185" : node.activated ? "#22d3ee" : "#c4b5fd";
     ctx.font = "600 13px monospace";
-    ctx.fillText(`${deg}°${node.activated ? " • ACTIVATED" : ""}`, 0, node.radius + 54);
+    const statusLabel =
+      node.lockedTimer > 0
+        ? `LOCKED (${node.lockedTimer.toFixed(1)}s)`
+        : `${deg}°${node.activated ? " • ACTIVATED" : ""}`;
+    ctx.fillText(statusLabel, 0, node.radius + 54);
+
+    if (node.lockedTimer > 0) {
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.85)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, node.radius + 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     ctx.restore();
   }
@@ -1056,6 +1106,21 @@
       drawPolariscopeNode(node);
     }
     drawResonantShards();
+
+    // Electric EMP shockwave visual effect
+    if (state.empPulseFlash > 0) {
+      const progress = 1 - state.empPulseFlash;
+      const shockRadius = 40 + progress * 680;
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${state.empPulseFlash * 0.75})`;
+      ctx.lineWidth = 4 + state.empPulseFlash * 6;
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      ctx.arc(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2, shockRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function render() {
@@ -1094,10 +1159,11 @@
     if (state.status !== GAME_STATES.PLAYING) return;
     const pos = getCanvasCoords(e);
     for (const node of state.nodes) {
-      if (Math.hypot(pos.x - node.x, pos.y - node.y) <= node.radius + 16) {
+      if (node.lockedTimer <= 0 && Math.hypot(pos.x - node.x, pos.y - node.y) <= node.radius + 16) {
         dragState.node = node;
         dragState.startPointerAngle = Math.atan2(pos.y - node.y, pos.x - node.x);
         dragState.startNodeAngle = node.angle;
+        state.lastUsedNodeId = node.id;
         canvas.style.cursor = "grabbing";
         advanceTutorial(2);
         break;

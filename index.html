@@ -78,11 +78,28 @@
       <!-- Level Complete Overlay -->
       <section id="levelCompleteScreen" class="overlay" aria-label="Level Complete">
         <div class="panel-card">
+          <div class="crystal-emblem" aria-hidden="true">◈</div>
           <p class="subtitle">CHAMBER STABILIZED</p>
           <h2>Level Complete</h2>
           <p class="panel-desc" id="levelCompleteSummary">Resonance achieved.</p>
+
+          <div class="stats-grid" aria-label="Completion Statistics">
+            <div class="stat-box">
+              <span class="hud-label">TIME</span>
+              <span class="hud-value" id="statTime">00:00</span>
+            </div>
+            <div class="stat-box">
+              <span class="hud-label">NODES</span>
+              <span class="hud-value" id="statNodes">2 / 2</span>
+            </div>
+            <div class="stat-box">
+              <span class="hud-label">ALIGNMENT</span>
+              <span class="hud-value" id="statAccuracy">100%</span>
+            </div>
+          </div>
+
           <div class="menu-buttons">
-            <button id="btnNextLevel" class="btn btn-primary" type="button">Next Level</button>
+            <button id="btnNextLevel" class="btn btn-primary" type="button">Continue to Level 2</button>
             <button id="btnReplayComplete" class="btn" type="button">Replay</button>
             <button id="btnMenuComplete" class="btn" type="button">Main Menu</button>
           </div>

@@ -72,7 +72,43 @@ body {
 .panel-desc {
   color: #ddd6fe;
   font-size: 0.95rem;
+  margin-bottom: 18px;
+}
+
+.crystal-emblem {
+  font-size: 2.4rem;
+  color: #67e8f9;
+  margin-bottom: 6px;
+  text-shadow: 0 0 20px rgba(34, 211, 238, 0.85), 0 0 36px rgba(168, 85, 247, 0.75);
+  animation: crystalPulse 1.8s ease-in-out infinite;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
   margin-bottom: 20px;
+}
+
+.stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: rgba(15, 7, 32, 0.65);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+}
+
+@keyframes crystalPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
 }
 
 .menu-card,

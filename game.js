@@ -37,6 +37,9 @@
   const btnRetryGameOver = document.getElementById("btnRetryGameOver");
   const btnMenuGameOver = document.getElementById("btnMenuGameOver");
   const levelCompleteSummary = document.getElementById("levelCompleteSummary");
+  const statTime = document.getElementById("statTime");
+  const statNodes = document.getElementById("statNodes");
+  const statAccuracy = document.getElementById("statAccuracy");
   const levelGrid = document.getElementById("levelGrid");
   const selectedLevelName = document.getElementById("selectedLevelName");
   const hudLevelTitle = document.getElementById("hudLevelTitle");
@@ -70,12 +73,15 @@
     GAME_OVER: "game_over",
   };
 
+  const savedUnlocked = Number(localStorage.getItem("geode_unlocked_level")) || 1;
+
   const state = {
     status: GAME_STATES.MENU,
     soundEnabled: true,
     selectedLevel: LEVELS[0],
-    unlockedLevel: 1,
+    unlockedLevel: Math.min(LEVELS.length, Math.max(1, savedUnlocked)),
     elapsed: 0,
+    levelElapsed: 0,
     polarizerAngle: 0,
     analyzerAngle: Math.PI / 2,
     empRemaining: 60,
@@ -265,6 +271,7 @@
     state.polarizerAngle = 0;
     state.analyzerAngle = Math.PI / 2;
     state.empRemaining = isIntro ? Infinity : 60;
+    state.levelElapsed = 0;
     state.progress = 0;
     state.tutorialStep = isIntro && !state.tutorialSkipped ? 1 : 0;
     updateTutorialUI();
@@ -444,6 +451,7 @@
     state.elapsed += dt;
 
     if (state.status === GAME_STATES.PLAYING) {
+      state.levelElapsed += dt;
       if (state.empRemaining !== Infinity) {
         state.empRemaining = Math.max(0, state.empRemaining - dt);
       }
@@ -515,9 +523,22 @@
           LEVELS.length,
           Math.max(state.unlockedLevel, state.selectedLevel.id + 1)
         );
-        const timeText = state.empRemaining === Infinity ? "in peaceful mode" : `with ${Math.ceil(state.empRemaining)}s remaining`;
-        levelCompleteSummary.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}: All stress lines revealed ${timeText}!`;
-        btnNextLevel.style.display = state.selectedLevel.id < LEVELS.length ? "flex" : "none";
+        localStorage.setItem("geode_unlocked_level", String(state.unlockedLevel));
+
+        const totalSecs = Math.round(state.levelElapsed);
+        const mins = Math.floor(totalSecs / 60);
+        const secs = totalSecs % 60;
+        statTime.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        statNodes.textContent = `${state.alignedNodes} / ${state.totalNodes}`;
+        statAccuracy.textContent = "100%";
+
+        levelCompleteSummary.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}: All stress lines revealed!`;
+        if (state.selectedLevel.id < LEVELS.length) {
+          btnNextLevel.style.display = "flex";
+          btnNextLevel.textContent = `Continue to Level ${state.selectedLevel.id + 1}`;
+        } else {
+          btnNextLevel.style.display = "none";
+        }
         playChime(880, 0.22);
         setGameState(GAME_STATES.LEVEL_COMPLETE);
       } else if (state.empRemaining <= 0) {

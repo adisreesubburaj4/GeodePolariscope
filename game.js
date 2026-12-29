@@ -82,7 +82,7 @@
   };
 
   // Modular Polariscope Node Factory
-  function createPolariscopeNode({ id, label, x, y, radius, angle, targetAngle, hue, accent, facets }) {
+  function createPolariscopeNode({ id, label, x, y, radius, angle, targetAngle, tolerance, hue, accent, facets }) {
     return {
       id,
       label,
@@ -90,7 +90,8 @@
       y,
       radius,
       angle,
-      targetAngle,
+      targetAngle: normalizeAngle(targetAngle),
+      tolerance: tolerance ?? 0.18, // ~10.3 deg deterministic tolerance
       hue,
       accent,
       facets,
@@ -104,9 +105,22 @@
     return ((rad % twoPi) + twoPi) % twoPi;
   }
 
+  function shortestAngleDiff(a, b) {
+    const diff = normalizeAngle(a - b);
+    return diff > Math.PI ? Math.PI * 2 - diff : diff;
+  }
+
   function isNodeAligned(node) {
-    const diff = Math.abs(((node.angle - node.targetAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    return diff < 0.22; // ~12.5 deg tolerance
+    return shortestAngleDiff(node.angle, node.targetAngle) <= node.tolerance;
+  }
+
+  function areCrossFiltersAligned(nodeA, nodeB, targetRelativeAngle, tolerance = 0.2) {
+    const relativeAngle = normalizeAngle(nodeB.angle - nodeA.angle);
+    return (
+      isNodeAligned(nodeA) &&
+      isNodeAligned(nodeB) &&
+      shortestAngleDiff(relativeAngle, targetRelativeAngle) <= tolerance
+    );
   }
 
   // Lightweight Web Audio API synthesizer for crystal UI chimes
@@ -415,8 +429,13 @@
         state.analyzerAngle = state.nodes[1].angle;
       }
 
-      // Progress charges when nodes are aligned
-      const chargeRate = alignedCount === state.totalNodes ? 24 : alignedCount * 6;
+      const targetRel = normalizeAngle(state.nodes[1].targetAngle - state.nodes[0].targetAngle);
+      const fullLock =
+        state.nodes.length >= 2 &&
+        areCrossFiltersAligned(state.nodes[0], state.nodes[1], targetRel, 0.2);
+
+      // Deterministic charge rate: full lock charges rapidly, partial alignment holds steady
+      const chargeRate = fullLock ? 28 : alignedCount === 1 ? 4 : 0;
       state.progress = Math.min(100, state.progress + dt * chargeRate);
       updateHud();
 
@@ -657,6 +676,19 @@
       : "rgba(192, 132, 252, 0.35)";
     ctx.lineWidth = bothAligned ? 2 : 1.2;
     ctx.strokeRect(nodeA.radius * 0.85, -h / 2, len - nodeA.radius * 0.85 - nodeB.radius * 0.85, h);
+    ctx.restore();
+
+    // Relative angle indicator above the bridge
+    const relDeg = Math.round((normalizeAngle(nodeB.angle - nodeA.angle) * 180) / Math.PI);
+    const targetRelDeg = Math.round((normalizeAngle(nodeB.targetAngle - nodeA.targetAngle) * 180) / Math.PI);
+    const midX = (nodeA.x + nodeB.x) / 2;
+    const midY = (nodeA.y + nodeB.y) / 2 - 24;
+
+    ctx.save();
+    ctx.font = "600 13px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = bothAligned ? "#fde047" : "#ddd6fe";
+    ctx.fillText(`Δ ${relDeg}° / Target ${targetRelDeg}°`, midX, midY);
     ctx.restore();
   }
 

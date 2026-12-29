@@ -98,6 +98,7 @@
       facets,
       hover: false,
       isAligned: false,
+      activated: false,
     };
   }
 
@@ -422,8 +423,13 @@
 
       let alignedCount = 0;
       for (const node of state.nodes) {
+        const wasAligned = node.isAligned;
         node.isAligned = isNodeAligned(node);
-        if (node.isAligned) alignedCount++;
+        node.activated = node.isAligned;
+        if (node.isAligned && !wasAligned) {
+          playChime(780, 0.14);
+        }
+        if (node.activated) alignedCount++;
       }
       state.alignedNodes = alignedCount;
       if (state.nodes.length >= 2) {
@@ -440,17 +446,21 @@
       const targetReveal = fullLock ? 1 : 0.12;
       state.stressReveal += (targetReveal - state.stressReveal) * Math.min(1, dt * 4.5);
 
-      // Deterministic charge rate: full lock charges rapidly, partial alignment holds steady
-      const chargeRate = fullLock ? 28 : alignedCount === 1 ? 4 : 0;
-      state.progress = Math.min(100, state.progress + dt * chargeRate);
+      // Progress tracks node activation (50%) + stress line reveal (50%)
+      const nodeRatio = state.totalNodes > 0 ? alignedCount / state.totalNodes : 0;
+      const stressRatio = Math.max(0, (state.stressReveal - 0.12) / 0.88);
+      state.progress = Math.min(100, (nodeRatio * 0.5 + stressRatio * 0.5) * 100);
       updateHud();
 
-      if (state.progress >= 100) {
+      // Trigger level completion when both nodes are activated and all stress lines are revealed
+      if (fullLock && state.stressReveal >= 0.96) {
+        state.progress = 100;
+        updateHud();
         state.unlockedLevel = Math.min(
           LEVELS.length,
           Math.max(state.unlockedLevel, state.selectedLevel.id + 1)
         );
-        levelCompleteSummary.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name} stabilized with ${Math.ceil(state.empRemaining)}s remaining.`;
+        levelCompleteSummary.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}: All stress lines revealed with ${Math.ceil(state.empRemaining)}s remaining!`;
         btnNextLevel.style.display = state.selectedLevel.id < LEVELS.length ? "flex" : "none";
         playChime(880, 0.22);
         setGameState(GAME_STATES.LEVEL_COMPLETE);
@@ -723,8 +733,11 @@
     ctx.save();
     ctx.font = "600 13px monospace";
     ctx.textAlign = "center";
-    ctx.fillStyle = bothAligned ? "#fde047" : "#ddd6fe";
-    ctx.fillText(`Δ ${relDeg}° / Target ${targetRelDeg}°`, midX, midY);
+    ctx.fillStyle = bothAligned ? "#22d3ee" : "#ddd6fe";
+    const statusText = state.stressReveal >= 0.96
+      ? "STRESS LINES REVEALED"
+      : `Δ ${relDeg}° / Target ${targetRelDeg}°`;
+    ctx.fillText(statusText, midX, midY);
     ctx.restore();
   }
 
@@ -816,9 +829,9 @@
     ctx.textAlign = "center";
     ctx.fillText(node.label, 0, node.radius + 36);
 
-    ctx.fillStyle = node.isAligned ? "#fde047" : "#c4b5fd";
+    ctx.fillStyle = node.activated ? "#22d3ee" : "#c4b5fd";
     ctx.font = "600 13px monospace";
-    ctx.fillText(`${deg}°${node.isAligned ? " • ALIGNED" : ""}`, 0, node.radius + 54);
+    ctx.fillText(`${deg}°${node.activated ? " • ACTIVATED" : ""}`, 0, node.radius + 54);
 
     ctx.restore();
   }

@@ -99,6 +99,11 @@
     };
   }
 
+  function normalizeAngle(rad) {
+    const twoPi = Math.PI * 2;
+    return ((rad % twoPi) + twoPi) % twoPi;
+  }
+
   function isNodeAligned(node) {
     const diff = Math.abs(((node.angle - node.targetAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     return diff < 0.22; // ~12.5 deg tolerance
@@ -379,6 +384,25 @@
 
     if (state.status === GAME_STATES.PLAYING) {
       state.empRemaining = Math.max(0, state.empRemaining - dt);
+
+      // Smooth keyboard rotation: A/D for Filter A (node 0), Left/Right for Filter B (node 1)
+      const rotSpeed = 2.2;
+      if (state.nodes[0]) {
+        if (keysPressed.has("KeyA")) {
+          state.nodes[0].angle = normalizeAngle(state.nodes[0].angle - rotSpeed * dt);
+        }
+        if (keysPressed.has("KeyD")) {
+          state.nodes[0].angle = normalizeAngle(state.nodes[0].angle + rotSpeed * dt);
+        }
+      }
+      if (state.nodes[1]) {
+        if (keysPressed.has("ArrowLeft")) {
+          state.nodes[1].angle = normalizeAngle(state.nodes[1].angle - rotSpeed * dt);
+        }
+        if (keysPressed.has("ArrowRight")) {
+          state.nodes[1].angle = normalizeAngle(state.nodes[1].angle + rotSpeed * dt);
+        }
+      }
 
       let alignedCount = 0;
       for (const node of state.nodes) {
@@ -684,6 +708,13 @@
     ctx.fill();
     ctx.restore();
 
+    // 0°–360° rotation arc indicator
+    ctx.strokeStyle = node.isAligned ? "rgba(253, 224, 71, 0.55)" : "rgba(216, 180, 254, 0.35)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, node.radius * 0.92, 0, node.angle || 0.001);
+    ctx.stroke();
+
     // Rotating circular cross-filter
     ctx.save();
     ctx.rotate(node.angle);
@@ -740,7 +771,23 @@
     }
   }
 
-  // Canvas pointer interaction for rotating nodes
+  // Keyboard & mouse-drag controls for smooth filter rotation
+  const keysPressed = new Set();
+  const dragState = { node: null, startPointerAngle: 0, startNodeAngle: 0 };
+
+  window.addEventListener("keydown", (e) => {
+    if (["KeyA", "KeyD", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      keysPressed.add(e.code);
+      if (state.status === GAME_STATES.PLAYING) {
+        e.preventDefault();
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keysPressed.delete(e.code);
+  });
+
   function getCanvasCoords(e) {
     const rect = canvas.getBoundingClientRect();
     return {
@@ -749,26 +796,46 @@
     };
   }
 
-  canvas.addEventListener("mousemove", (e) => {
+  canvas.addEventListener("mousedown", (e) => {
     if (state.status !== GAME_STATES.PLAYING) return;
     const pos = getCanvasCoords(e);
+    for (const node of state.nodes) {
+      if (Math.hypot(pos.x - node.x, pos.y - node.y) <= node.radius + 16) {
+        dragState.node = node;
+        dragState.startPointerAngle = Math.atan2(pos.y - node.y, pos.x - node.x);
+        dragState.startNodeAngle = node.angle;
+        canvas.style.cursor = "grabbing";
+        break;
+      }
+    }
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (state.status !== GAME_STATES.PLAYING) return;
+    const pos = getCanvasCoords(e);
+
+    if (dragState.node) {
+      const currentPointerAngle = Math.atan2(pos.y - dragState.node.y, pos.x - dragState.node.x);
+      const delta = currentPointerAngle - dragState.startPointerAngle;
+      dragState.node.angle = normalizeAngle(dragState.startNodeAngle + delta);
+      return;
+    }
+
     let hovering = false;
     for (const node of state.nodes) {
       node.hover = Math.hypot(pos.x - node.x, pos.y - node.y) <= node.radius + 16;
       if (node.hover) hovering = true;
     }
-    canvas.style.cursor = hovering ? "pointer" : "default";
+    canvas.style.cursor = hovering ? "grab" : "default";
   });
 
-  canvas.addEventListener("click", (e) => {
-    if (state.status !== GAME_STATES.PLAYING) return;
-    const pos = getCanvasCoords(e);
-    for (const node of state.nodes) {
-      if (Math.hypot(pos.x - node.x, pos.y - node.y) <= node.radius + 16) {
-        node.angle = (node.angle + Math.PI / 12) % (Math.PI * 2); // +15 deg per click
-        playChime(isNodeAligned(node) ? 780 : 540, 0.12);
-        break;
+  window.addEventListener("mouseup", () => {
+    if (dragState.node) {
+      if (isNodeAligned(dragState.node)) {
+        playChime(780, 0.14);
       }
+      dragState.node = null;
+      canvas.style.cursor = "default";
     }
   });
 

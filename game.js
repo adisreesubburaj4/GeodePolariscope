@@ -78,6 +78,7 @@
     totalNodes: 2,
     alignedNodes: 0,
     progress: 0,
+    stressReveal: 0.12,
     nodes: [],
   };
 
@@ -264,6 +265,7 @@
     ];
     state.totalNodes = state.nodes.length;
     state.alignedNodes = 0;
+    state.stressReveal = 0.12;
     hudLevelTitle.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}`;
     updateHud();
   }
@@ -433,6 +435,10 @@
       const fullLock =
         state.nodes.length >= 2 &&
         areCrossFiltersAligned(state.nodes[0], state.nodes[1], targetRel, 0.2);
+
+      // Smoothly reveal hidden stress lines when aligned, keep faint when misaligned
+      const targetReveal = fullLock ? 1 : 0.12;
+      state.stressReveal += (targetReveal - state.stressReveal) * Math.min(1, dt * 4.5);
 
       // Deterministic charge rate: full lock charges rapidly, partial alignment holds steady
       const chargeRate = fullLock ? 28 : alignedCount === 1 ? 4 : 0;
@@ -668,14 +674,44 @@
     grad.addColorStop(0.5, `rgba(244, 114, 182, ${bothAligned ? 0.35 * pulse : 0.1})`);
     grad.addColorStop(1, `rgba(192, 132, 252, ${bothAligned ? 0.5 * pulse : 0.22})`);
 
+    const startX = nodeA.radius * 0.85;
+    const bridgeLen = len - nodeA.radius * 0.85 - nodeB.radius * 0.85;
+
     ctx.fillStyle = grad;
-    ctx.fillRect(nodeA.radius * 0.85, -h / 2, len - nodeA.radius * 0.85 - nodeB.radius * 0.85, h);
+    ctx.fillRect(startX, -h / 2, bridgeLen, h);
+
+    // Hidden birefringent stress lines (faint when misaligned, glowing cyan & violet when aligned)
+    const reveal = state.stressReveal;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(startX, -h / 2, bridgeLen, h);
+    ctx.clip();
+
+    const waveOffset = state.elapsed * 26;
+    const step = 24;
+    for (let i = 0, x = startX - step; x < startX + bridgeLen + step; x += step, i++) {
+      const isCyan = i % 2 === 0;
+      const shift = ((x + waveOffset) % (step * 2)) - step;
+      ctx.strokeStyle = isCyan
+        ? `rgba(34, 211, 238, ${0.15 + 0.78 * reveal})`
+        : `rgba(168, 85, 247, ${0.15 + 0.78 * reveal})`;
+      ctx.lineWidth = 1.2 + 1.8 * reveal;
+      ctx.shadowColor = isCyan ? "#22d3ee" : "#a855f7";
+      ctx.shadowBlur = 12 * reveal;
+
+      ctx.beginPath();
+      ctx.moveTo(x + shift * 0.15, -h / 2);
+      ctx.lineTo(x + 14 + shift * 0.15, 0);
+      ctx.lineTo(x + shift * 0.15, h / 2);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     ctx.strokeStyle = bothAligned
       ? `rgba(245, 208, 254, ${0.85 * pulse})`
       : "rgba(192, 132, 252, 0.35)";
     ctx.lineWidth = bothAligned ? 2 : 1.2;
-    ctx.strokeRect(nodeA.radius * 0.85, -h / 2, len - nodeA.radius * 0.85 - nodeB.radius * 0.85, h);
+    ctx.strokeRect(startX, -h / 2, bridgeLen, h);
     ctx.restore();
 
     // Relative angle indicator above the bridge

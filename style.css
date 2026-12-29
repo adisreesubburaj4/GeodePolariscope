@@ -351,6 +351,44 @@ body {
   transition: width 120ms linear;
 }
 
+.tutorial-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(88, 28, 135, 0.45);
+  border: 1px solid rgba(34, 211, 238, 0.55);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.25);
+}
+
+.tutorial-banner[hidden] {
+  display: none;
+}
+
+.tutorial-text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  color: #f5f3ff;
+  text-align: left;
+}
+
+.tutorial-step {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(34, 211, 238, 0.2);
+  border: 1px solid rgba(34, 211, 238, 0.65);
+  color: #67e8f9;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

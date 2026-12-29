@@ -46,6 +46,10 @@
   const hudEmpCard = hudEmpTimer.closest(".hud-emp");
   const hudProgressText = document.getElementById("hudProgressText");
   const hudProgressBar = document.getElementById("hudProgressBar");
+  const tutorialBanner = document.getElementById("tutorialBanner");
+  const tutorialStepBadge = document.getElementById("tutorialStepBadge");
+  const tutorialInstruction = document.getElementById("tutorialInstruction");
+  const btnSkipTutorial = document.getElementById("btnSkipTutorial");
 
   const LEVELS = [
     { id: 1, name: "Amethyst Cavern" },
@@ -79,6 +83,8 @@
     alignedNodes: 0,
     progress: 0,
     stressReveal: 0.12,
+    tutorialStep: 0, // 0 = inactive, 1 = select, 2 = rotate, 3 = align
+    tutorialSkipped: false,
     nodes: [],
   };
 
@@ -231,11 +237,37 @@
     });
   }
 
+  function updateTutorialUI() {
+    if (state.tutorialStep === 0 || state.tutorialSkipped) {
+      tutorialBanner.hidden = true;
+      return;
+    }
+    tutorialBanner.hidden = false;
+    tutorialStepBadge.textContent = `STEP ${state.tutorialStep} / 3`;
+    if (state.tutorialStep === 1) {
+      tutorialInstruction.textContent = "Click or drag either quartz node to select a filter.";
+    } else if (state.tutorialStep === 2) {
+      tutorialInstruction.textContent = "Rotate Filter A (A/D or drag) and Filter B (←/→ or drag).";
+    } else if (state.tutorialStep === 3) {
+      tutorialInstruction.textContent = "Align both filters to the gold target markers to reveal stress lines!";
+    }
+  }
+
+  function advanceTutorial(toStep) {
+    if (state.tutorialStep > 0 && !state.tutorialSkipped && state.tutorialStep < toStep) {
+      state.tutorialStep = toStep;
+      updateTutorialUI();
+    }
+  }
+
   function resetLevelState() {
+    const isIntro = state.selectedLevel.id === 1;
     state.polarizerAngle = 0;
     state.analyzerAngle = Math.PI / 2;
-    state.empRemaining = 60;
+    state.empRemaining = isIntro ? Infinity : 60;
     state.progress = 0;
+    state.tutorialStep = isIntro && !state.tutorialSkipped ? 1 : 0;
+    updateTutorialUI();
 
     const offset = (state.selectedLevel.id - 1) * 0.35;
     state.nodes = [
@@ -266,7 +298,7 @@
     ];
     state.totalNodes = state.nodes.length;
     state.alignedNodes = 0;
-    state.stressReveal = 0.12;
+    state.stressReveal = state.selectedLevel.id === 1 ? 0.35 : 0.12;
     hudLevelTitle.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}`;
     updateHud();
   }
@@ -277,11 +309,16 @@
     hudFilterAngles.textContent = `P: ${pDeg}° | A: ${aDeg}°`;
     hudNodeStatus.textContent = `${state.alignedNodes} / ${state.totalNodes} Aligned`;
 
-    const secs = Math.max(0, Math.ceil(state.empRemaining));
-    const mins = Math.floor(secs / 60);
-    const rem = secs % 60;
-    hudEmpTimer.textContent = `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
-    hudEmpCard.classList.toggle("warning", secs <= 15);
+    if (state.empRemaining === Infinity) {
+      hudEmpTimer.textContent = "PEACEFUL";
+      hudEmpCard.classList.remove("warning");
+    } else {
+      const secs = Math.max(0, Math.ceil(state.empRemaining));
+      const mins = Math.floor(secs / 60);
+      const rem = secs % 60;
+      hudEmpTimer.textContent = `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+      hudEmpCard.classList.toggle("warning", secs <= 15);
+    }
 
     const pct = Math.min(100, Math.round(state.progress));
     hudProgressText.textContent = `${pct}%`;
@@ -396,29 +433,46 @@
     setGameState(GAME_STATES.MENU);
   });
 
+  btnSkipTutorial.addEventListener("click", () => {
+    state.tutorialSkipped = true;
+    state.tutorialStep = 0;
+    updateTutorialUI();
+    playChime(440, 0.12);
+  });
+
   function update(dt) {
     state.elapsed += dt;
 
     if (state.status === GAME_STATES.PLAYING) {
-      state.empRemaining = Math.max(0, state.empRemaining - dt);
+      if (state.empRemaining !== Infinity) {
+        state.empRemaining = Math.max(0, state.empRemaining - dt);
+      }
 
       // Smooth keyboard rotation: A/D for Filter A (node 0), Left/Right for Filter B (node 1)
       const rotSpeed = 2.2;
+      let rotated = false;
       if (state.nodes[0]) {
         if (keysPressed.has("KeyA")) {
           state.nodes[0].angle = normalizeAngle(state.nodes[0].angle - rotSpeed * dt);
+          rotated = true;
         }
         if (keysPressed.has("KeyD")) {
           state.nodes[0].angle = normalizeAngle(state.nodes[0].angle + rotSpeed * dt);
+          rotated = true;
         }
       }
       if (state.nodes[1]) {
         if (keysPressed.has("ArrowLeft")) {
           state.nodes[1].angle = normalizeAngle(state.nodes[1].angle - rotSpeed * dt);
+          rotated = true;
         }
         if (keysPressed.has("ArrowRight")) {
           state.nodes[1].angle = normalizeAngle(state.nodes[1].angle + rotSpeed * dt);
+          rotated = true;
         }
+      }
+      if (rotated) {
+        advanceTutorial(3);
       }
 
       let alignedCount = 0;
@@ -442,13 +496,14 @@
         state.nodes.length >= 2 &&
         areCrossFiltersAligned(state.nodes[0], state.nodes[1], targetRel, 0.2);
 
-      // Smoothly reveal hidden stress lines when aligned, keep faint when misaligned
-      const targetReveal = fullLock ? 1 : 0.12;
+      // Smoothly reveal hidden stress lines when aligned, keep clearly visible in Level 1
+      const baseReveal = state.selectedLevel.id === 1 ? 0.35 : 0.12;
+      const targetReveal = fullLock ? 1 : baseReveal;
       state.stressReveal += (targetReveal - state.stressReveal) * Math.min(1, dt * 4.5);
 
       // Progress tracks node activation (50%) + stress line reveal (50%)
       const nodeRatio = state.totalNodes > 0 ? alignedCount / state.totalNodes : 0;
-      const stressRatio = Math.max(0, (state.stressReveal - 0.12) / 0.88);
+      const stressRatio = Math.max(0, (state.stressReveal - baseReveal) / (1 - baseReveal));
       state.progress = Math.min(100, (nodeRatio * 0.5 + stressRatio * 0.5) * 100);
       updateHud();
 
@@ -460,7 +515,8 @@
           LEVELS.length,
           Math.max(state.unlockedLevel, state.selectedLevel.id + 1)
         );
-        levelCompleteSummary.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}: All stress lines revealed with ${Math.ceil(state.empRemaining)}s remaining!`;
+        const timeText = state.empRemaining === Infinity ? "in peaceful mode" : `with ${Math.ceil(state.empRemaining)}s remaining`;
+        levelCompleteSummary.textContent = `Level ${state.selectedLevel.id} — ${state.selectedLevel.name}: All stress lines revealed ${timeText}!`;
         btnNextLevel.style.display = state.selectedLevel.id < LEVELS.length ? "flex" : "none";
         playChime(880, 0.22);
         setGameState(GAME_STATES.LEVEL_COMPLETE);
@@ -757,9 +813,11 @@
     ctx.arc(0, 0, node.radius * 1.65, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crystal facet decoration around node
+    // Crystal facet decoration around node (stationary in peaceful Level 1)
     ctx.save();
-    ctx.rotate(state.elapsed * 0.12);
+    if (state.selectedLevel.id !== 1) {
+      ctx.rotate(state.elapsed * 0.12);
+    }
     ctx.fillStyle = `hsla(${node.hue}, 75%, 52%, ${node.isAligned ? 0.28 : 0.14})`;
     ctx.strokeStyle = node.accent;
     ctx.lineWidth = node.hover ? 2.5 : 1.6;
@@ -886,6 +944,7 @@
         dragState.startPointerAngle = Math.atan2(pos.y - node.y, pos.x - node.x);
         dragState.startNodeAngle = node.angle;
         canvas.style.cursor = "grabbing";
+        advanceTutorial(2);
         break;
       }
     }
@@ -899,6 +958,7 @@
       const currentPointerAngle = Math.atan2(pos.y - dragState.node.y, pos.x - dragState.node.x);
       const delta = currentPointerAngle - dragState.startPointerAngle;
       dragState.node.angle = normalizeAngle(dragState.startNodeAngle + delta);
+      advanceTutorial(3);
       return;
     }
 

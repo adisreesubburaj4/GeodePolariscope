@@ -73,19 +73,33 @@
     }
   }
 
-  // Cave crystal formations
+  // Cave amethyst & quartz formations
   const crystals = [
-    { x: 110, y: 720, w: 62, h: 210, tilt: 0.14, hue: 272 },
-    { x: 175, y: 720, w: 48, h: 155, tilt: -0.08, hue: 285 },
-    { x: 240, y: 720, w: 36, h: 110, tilt: 0.2, hue: 262 },
-    { x: 1030, y: 720, w: 44, h: 135, tilt: -0.18, hue: 278 },
-    { x: 1095, y: 720, w: 65, h: 225, tilt: -0.1, hue: 268 },
-    { x: 1175, y: 720, w: 52, h: 165, tilt: 0.12, hue: 290 },
+    // Left amethyst cluster
+    { x: 95, y: 720, w: 68, h: 230, tilt: 0.14, hue: 274, type: "amethyst" },
+    { x: 165, y: 720, w: 52, h: 170, tilt: -0.07, hue: 286, type: "amethyst" },
+    { x: 230, y: 720, w: 38, h: 120, tilt: 0.22, hue: 265, type: "quartz" },
+    // Right amethyst cluster
+    { x: 1035, y: 720, w: 46, h: 145, tilt: -0.2, hue: 278, type: "quartz" },
+    { x: 1100, y: 720, w: 70, h: 240, tilt: -0.1, hue: 270, type: "amethyst" },
+    { x: 1185, y: 720, w: 54, h: 175, tilt: 0.13, hue: 290, type: "amethyst" },
+    // Midground quartz spires
+    { x: 355, y: 720, w: 34, h: 105, tilt: -0.06, hue: 255, type: "quartz" },
+    { x: 915, y: 720, w: 36, h: 115, tilt: 0.08, hue: 258, type: "quartz" },
     // Ceiling stalactite crystals
-    { x: 160, y: 0, w: 46, h: 140, tilt: 0.1, hue: 275, ceiling: true },
-    { x: 220, y: 0, w: 32, h: 95, tilt: -0.14, hue: 288, ceiling: true },
-    { x: 1060, y: 0, w: 40, h: 120, tilt: 0.12, hue: 270, ceiling: true },
-    { x: 1135, y: 0, w: 54, h: 165, tilt: -0.09, hue: 282, ceiling: true },
+    { x: 150, y: 0, w: 48, h: 150, tilt: 0.1, hue: 275, ceiling: true, type: "amethyst" },
+    { x: 215, y: 0, w: 32, h: 100, tilt: -0.14, hue: 288, ceiling: true, type: "quartz" },
+    { x: 520, y: 0, w: 30, h: 85, tilt: 0.05, hue: 260, ceiling: true, type: "quartz" },
+    { x: 790, y: 0, w: 34, h: 95, tilt: -0.07, hue: 268, ceiling: true, type: "amethyst" },
+    { x: 1060, y: 0, w: 42, h: 125, tilt: 0.12, hue: 270, ceiling: true, type: "amethyst" },
+    { x: 1140, y: 0, w: 56, h: 170, tilt: -0.09, hue: 282, ceiling: true, type: "amethyst" },
+  ];
+
+  // Transparent crystal bridges spanning the cavern
+  const crystalBridges = [
+    { x1: 180, y1: 545, x2: 510, y2: 515, thickness: 18, hue: 276 },
+    { x1: 770, y1: 505, x2: 1110, y2: 540, thickness: 18, hue: 282 },
+    { x1: 420, y1: 605, x2: 860, y2: 605, thickness: 14, hue: 266 },
   ];
 
   // Glowing cave particles
@@ -186,31 +200,103 @@
 
   function drawCrystal(c) {
     const dir = c.ceiling ? 1 : -1;
-    const pulse = 0.75 + 0.25 * Math.sin(state.elapsed * 1.8 + c.x * 0.01);
+    const pulse = 0.78 + 0.22 * Math.sin(state.elapsed * 1.8 + c.x * 0.01);
+    const isQuartz = c.type === "quartz";
 
     ctx.save();
     ctx.translate(c.x, c.y);
     ctx.rotate(c.tilt);
 
+    // Soft ambient glow behind crystal
+    const glowGrad = ctx.createRadialGradient(0, dir * c.h * 0.55, 4, 0, dir * c.h * 0.55, c.h * 0.75);
+    glowGrad.addColorStop(0, isQuartz
+      ? `hsla(${c.hue}, 80%, 82%, ${0.2 * pulse})`
+      : `hsla(${c.hue}, 95%, 65%, ${0.28 * pulse})`);
+    glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glowGrad;
+    ctx.beginPath();
+    ctx.arc(0, dir * c.h * 0.55, c.h * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crystal body gradient
     const grad = ctx.createLinearGradient(0, 0, 0, dir * c.h);
-    grad.addColorStop(0, `hsla(${c.hue}, 70%, 24%, 0.95)`);
-    grad.addColorStop(0.65, `hsla(${c.hue}, 82%, 52%, ${0.65 * pulse})`);
-    grad.addColorStop(1, `hsla(${c.hue + 12}, 95%, 78%, ${0.9 * pulse})`);
+    if (isQuartz) {
+      grad.addColorStop(0, `hsla(${c.hue}, 40%, 34%, 0.75)`);
+      grad.addColorStop(0.6, `hsla(${c.hue}, 65%, 72%, ${0.55 * pulse})`);
+      grad.addColorStop(1, `hsla(${c.hue}, 90%, 92%, ${0.85 * pulse})`);
+    } else {
+      grad.addColorStop(0, `hsla(${c.hue}, 70%, 22%, 0.96)`);
+      grad.addColorStop(0.65, `hsla(${c.hue}, 84%, 52%, ${0.7 * pulse})`);
+      grad.addColorStop(1, `hsla(${c.hue + 12}, 96%, 80%, ${0.92 * pulse})`);
+    }
 
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(-c.w / 2, 0);
-    ctx.lineTo(-c.w * 0.32, dir * c.h * 0.72);
+    ctx.lineTo(-c.w * 0.34, dir * c.h * 0.72);
     ctx.lineTo(0, dir * c.h);
-    ctx.lineTo(c.w * 0.32, dir * c.h * 0.72);
+    ctx.lineTo(c.w * 0.34, dir * c.h * 0.72);
     ctx.lineTo(c.w / 2, 0);
     ctx.closePath();
     ctx.fill();
 
-    // Inner facet highlight
-    ctx.strokeStyle = `hsla(${c.hue + 15}, 100%, 82%, ${0.45 * pulse})`;
+    // Center facet ridge
+    ctx.strokeStyle = isQuartz
+      ? `rgba(255, 255, 255, ${0.55 * pulse})`
+      : `hsla(${c.hue + 18}, 100%, 84%, ${0.5 * pulse})`;
     ctx.lineWidth = 1.5;
     ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, dir * c.h);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.22 * pulse})`;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawCrystalBridge(b) {
+    const dx = b.x2 - b.x1;
+    const dy = b.y2 - b.y1;
+    const len = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    const pulse = 0.8 + 0.2 * Math.sin(state.elapsed * 1.4 + b.x1 * 0.02);
+
+    ctx.save();
+    ctx.translate(b.x1, b.y1);
+    ctx.rotate(angle);
+
+    // Translucent glass-like bridge body
+    const grad = ctx.createLinearGradient(0, -b.thickness / 2, 0, b.thickness / 2);
+    grad.addColorStop(0, `hsla(${b.hue}, 90%, 82%, ${0.32 * pulse})`);
+    grad.addColorStop(0.5, `hsla(${b.hue}, 80%, 62%, ${0.14 * pulse})`);
+    grad.addColorStop(1, `hsla(${b.hue}, 90%, 75%, ${0.28 * pulse})`);
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.rect(0, -b.thickness / 2, len, b.thickness);
+    ctx.fill();
+
+    // Top & bottom specular edges
+    ctx.strokeStyle = `hsla(${b.hue + 10}, 100%, 88%, ${0.55 * pulse})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -b.thickness / 2);
+    ctx.lineTo(len, -b.thickness / 2);
+    ctx.moveTo(0, b.thickness / 2);
+    ctx.lineTo(len, b.thickness / 2);
+    ctx.stroke();
+
+    // Internal refraction facets
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.16 * pulse})`;
+    ctx.lineWidth = 1;
+    for (let x = 28; x < len - 20; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, -b.thickness / 2);
+      ctx.lineTo(x + 16, b.thickness / 2);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }
@@ -231,6 +317,28 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    // Distant geode cavern silhouette walls
+    ctx.fillStyle = "rgba(11, 4, 24, 0.72)";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 720);
+    ctx.lineTo(140, 720);
+    ctx.lineTo(95, 420);
+    ctx.lineTo(150, 180);
+    ctx.lineTo(90, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(1280, 0);
+    ctx.lineTo(1280, 720);
+    ctx.lineTo(1140, 720);
+    ctx.lineTo(1190, 440);
+    ctx.lineTo(1130, 170);
+    ctx.lineTo(1195, 0);
+    ctx.closePath();
+    ctx.fill();
+
     // Soft volumetric light beams
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -248,7 +356,12 @@
     ctx.fill();
     ctx.restore();
 
-    // Crystal clusters
+    // Transparent crystal bridges
+    for (const b of crystalBridges) {
+      drawCrystalBridge(b);
+    }
+
+    // Amethyst & quartz crystal clusters
     for (const c of crystals) {
       drawCrystal(c);
     }

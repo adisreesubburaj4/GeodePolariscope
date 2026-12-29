@@ -8,9 +8,69 @@
 </head>
 <body>
   <main class="viewport">
-    <canvas id="gameCanvas" width="1280" height="720" aria-label="Geode Polariscope"></canvas>
+    <div class="stage">
+      <canvas id="gameCanvas" width="1280" height="720" aria-label="Geode Polariscope"></canvas>
+
+      <!-- Main Menu Overlay -->
+      <section id="mainMenu" class="overlay active" aria-label="Main Menu">
+        <div class="menu-card">
+          <p class="subtitle">CRYSTAL OPTICS PUZZLE</p>
+          <h1 class="game-title">GEODE POLARISCOPE</h1>
+
+          <nav class="menu-buttons" aria-label="Menu Options">
+            <button id="btnPlay" class="btn btn-primary" type="button">
+              <span class="btn-icon">▶</span>
+              <span>Play</span>
+            </button>
+            <button id="btnLevels" class="btn" type="button">
+              <span class="btn-icon">◈</span>
+              <span>Level Selection</span>
+            </button>
+            <button id="btnInstructions" class="btn" type="button">
+              <span class="btn-icon">?</span>
+              <span>Instructions</span>
+            </button>
+            <button id="btnSound" class="btn" type="button" aria-pressed="true">
+              <span class="btn-icon" id="soundIcon">🔊</span>
+              <span id="soundLabel">Sound: On</span>
+            </button>
+          </nav>
+
+          <p class="selected-level-tag">Selected: <span id="selectedLevelName">Level 1 — Amethyst Cavern</span></p>
+        </div>
+      </section>
+
+      <!-- Instructions Overlay -->
+      <section id="instructionsScreen" class="overlay" aria-label="Instructions" hidden>
+        <div class="panel-card">
+          <h2>Instructions</h2>
+          <ul class="instructions-list">
+            <li><strong>Rotate Polariscope:</strong> Align the polarization ring to reveal hidden crystal facets.</li>
+            <li><strong>Match Frequencies:</strong> Tune the angle until the geode resonates with full luminosity.</li>
+            <li><strong>Advance:</strong> Complete each chamber to unlock deeper crystal formations.</li>
+          </ul>
+          <button id="btnBackFromInstructions" class="btn btn-primary" type="button">Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- Level Selection Overlay -->
+      <section id="levelSelectScreen" class="overlay" aria-label="Level Selection" hidden>
+        <div class="panel-card panel-wide">
+          <h2>Level Selection</h2>
+          <div id="levelGrid" class="level-grid"></div>
+          <button id="btnBackFromLevels" class="btn" type="button">Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- In-Game HUD Overlay -->
+      <section id="gameHud" class="hud-overlay" aria-label="Game HUD" hidden>
+        <div class="hud-top">
+          <div class="hud-pill" id="hudLevelTitle">Level 1 — Amethyst Cavern</div>
+          <button id="btnBackToMenu" class="btn btn-small" type="button">Menu</button>
+        </div>
+      </section>
+    </div>
   </main>
   <script src="game.js"></script>
 </body>
 </html>
-

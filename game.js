@@ -268,6 +268,9 @@
 
   function resetLevelState() {
     const isIntro = state.selectedLevel.id === 1;
+    keysPressed.clear();
+    dragState.node = null;
+    canvas.style.cursor = "default";
     state.polarizerAngle = 0;
     state.analyzerAngle = Math.PI / 2;
     state.empRemaining = isIntro ? Infinity : 60;
